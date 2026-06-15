@@ -21,19 +21,29 @@ export interface PracticeRecord {
   actualTime: number
   isTimeout: boolean
   stuckCount: number
+  stuckTimestamps: number[]
   completedAt: string
 }
 
 export interface WeakPoint {
   questionId: string
   stuckCount: number
+  stuckTimestamps: number[]
   lastPracticeAt: string
   isMastered: boolean
 }
 
+export interface CategoryStat {
+  count: number
+  stuckRate: number
+  earlyStuckRate: number
+  lateStuckRate: number
+  uncategorizedStuckRate: number
+}
+
 export interface PracticeStats {
   totalPractices: number
-  categoryStats: Record<string, { count: number; stuckRate: number }>
+  categoryStats: Record<string, CategoryStat>
   streakDays: number
 }
 

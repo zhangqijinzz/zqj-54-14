@@ -1,6 +1,6 @@
 import { useState, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Target, Flame, Trophy, Clock, ArrowRight, CheckCircle2, XCircle, Play, Zap, BarChart3 } from 'lucide-react'
+import { Target, Flame, Trophy, Clock, ArrowRight, CheckCircle2, XCircle, Play, Zap, BarChart3, ChevronDown } from 'lucide-react'
 import { useStore } from '@/store/useStore'
 import { questions } from '@/data/questions'
 import { CATEGORY_CONFIG } from '@/data/types'
@@ -15,6 +15,8 @@ export default function Review() {
   const [activeTab, setActiveTab] = useState<'weak' | 'stats'>('weak')
   const [intensiveMode, setIntensiveMode] = useState(false)
   const [intensiveIndex, setIntensiveIndex] = useState(0)
+  const [expandedWeakId, setExpandedWeakId] = useState<string | null>(null)
+  const [expandedRecordId, setExpandedRecordId] = useState<string | null>(null)
 
   const intensiveList = weakPoints.slice(0, 5)
 
@@ -107,8 +109,8 @@ export default function Review() {
               {Object.entries(CATEGORY_CONFIG).map(([key, config]) => {
                 const catStat = stats.categoryStats[key]
                 return (
-                  <div key={key} className="text-center">
-                    <div className="relative w-16 h-16 mx-auto mb-2">
+                  <div key={key} className="text-center space-y-2">
+                    <div className="relative w-16 h-16 mx-auto">
                       <svg width="64" height="64" className="transform -rotate-90">
                         <circle cx="32" cy="32" r="28" fill="none" stroke="#2d2d44" strokeWidth="4" />
                         <circle
@@ -128,10 +130,47 @@ export default function Review() {
                       </span>
                     </div>
                     <p className="text-xs" style={{ color: config.color }}>{config.label}</p>
-                    <p className="text-white/30 text-[10px]">{catStat ? `${catStat.count}次` : '暂无'}</p>
+                    <p className="text-white/30 text-[10px]">{catStat ? `${catStat.count}次练习` : '暂无'}</p>
+
+                    {catStat && catStat.stuckRate > 0 && (
+                      <div className="space-y-1 pt-2 border-t border-white/5">
+                        <div className="flex items-center justify-between text-[10px]">
+                          <span className="text-[#ff1744]/80 flex items-center gap-1">
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#ff1744]" />
+                            早期
+                          </span>
+                          <span className="text-white/60">{catStat.earlyStuckRate}%</span>
+                        </div>
+                        <div className="flex items-center justify-between text-[10px]">
+                          <span className="text-[#ff6b35]/80 flex items-center gap-1">
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#ff6b35]" />
+                            中后期
+                          </span>
+                          <span className="text-white/60">{catStat.lateStuckRate}%</span>
+                        </div>
+                        {catStat.uncategorizedStuckRate > 0 && (
+                          <div className="flex items-center justify-between text-[10px]">
+                            <span className="text-white/40 flex items-center gap-1">
+                              <span className="w-1.5 h-1.5 rounded-full bg-white/30" />
+                              未细分
+                            </span>
+                            <span className="text-white/40">{catStat.uncategorizedStuckRate}%</span>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 )
               })}
+            </div>
+            <div className="flex items-center justify-center gap-4 mt-4 pt-4 border-t border-white/5">
+              <span className="text-white/30 text-[10px]">占卡壳次数比例：</span>
+              <span className="text-[#ff1744]/70 text-[10px] flex items-center gap-1">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#ff1744]" /> 早期卡壳 (≤10s)
+              </span>
+              <span className="text-[#ff6b35]/70 text-[10px] flex items-center gap-1">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#ff6b35]" /> 中后期卡壳 (&gt;10s)
+              </span>
             </div>
           </div>
         )}
@@ -251,36 +290,108 @@ export default function Review() {
                   {weakPoints.map((wp, i) => {
                     const q = questions.find((q) => q.id === wp.questionId)
                     if (!q) return null
+                    const isExpanded = expandedWeakId === wp.questionId
+                    const hasTimestamps = wp.stuckTimestamps && wp.stuckTimestamps.length > 0
                     return (
                       <motion.div
                         key={wp.questionId}
                         initial={{ opacity: 0, x: -10 }}
                         animate={{ opacity: 1, x: 0 }}
                         transition={{ delay: i * 0.05 }}
-                        className="bg-[#1a1a2e] rounded-xl border border-white/5 p-4 flex items-center gap-4 hover:border-white/10 transition-colors"
+                        className="bg-[#1a1a2e] rounded-xl border border-white/5 overflow-hidden hover:border-white/10 transition-colors"
                       >
-                        <div className="w-1 h-10 rounded-full shrink-0" style={{ backgroundColor: CATEGORY_CONFIG[q.category].color }} />
-                        <div className="flex-1 min-w-0">
-                          <p className="text-white text-sm font-medium truncate">{q.text}</p>
-                          <div className="flex items-center gap-2 mt-1">
-                            <span className="text-xs px-2 py-0.5 rounded-full" style={{ backgroundColor: `${CATEGORY_CONFIG[q.category].color}15`, color: CATEGORY_CONFIG[q.category].color }}>
-                              {CATEGORY_CONFIG[q.category].label}
+                        <div
+                          className="p-4 flex items-center gap-4 cursor-pointer"
+                          onClick={() => setExpandedWeakId(isExpanded ? null : wp.questionId)}
+                        >
+                          <div className="w-1 h-10 rounded-full shrink-0" style={{ backgroundColor: CATEGORY_CONFIG[q.category].color }} />
+                          <div className="flex-1 min-w-0">
+                            <p className="text-white text-sm font-medium truncate">{q.text}</p>
+                            <div className="flex items-center gap-2 mt-1">
+                              <span className="text-xs px-2 py-0.5 rounded-full" style={{ backgroundColor: `${CATEGORY_CONFIG[q.category].color}15`, color: CATEGORY_CONFIG[q.category].color }}>
+                                {CATEGORY_CONFIG[q.category].label}
+                              </span>
+                              <span className="text-white/30 text-xs">最近: {new Date(wp.lastPracticeAt).toLocaleDateString()}</span>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="px-2.5 py-1 rounded-full bg-[#ff1744]/10 text-[#ff1744] text-xs font-bold">
+                              ×{wp.stuckCount}
                             </span>
-                            <span className="text-white/30 text-xs">最近: {new Date(wp.lastPracticeAt).toLocaleDateString()}</span>
+                            <motion.div
+                              animate={{ rotate: isExpanded ? 180 : 0 }}
+                              transition={{ duration: 0.2 }}
+                              className="text-white/30"
+                            >
+                              <ChevronDown className="w-4 h-4" />
+                            </motion.div>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                handleMarkMastered(wp.questionId)
+                              }}
+                              className="w-8 h-8 rounded-lg bg-[#00e676]/10 hover:bg-[#00e676]/20 flex items-center justify-center transition-colors"
+                              title="标记已掌握"
+                            >
+                              <CheckCircle2 className="w-4 h-4 text-[#00e676]" />
+                            </button>
                           </div>
                         </div>
-                        <div className="flex items-center gap-2">
-                          <span className="px-2.5 py-1 rounded-full bg-[#ff1744]/10 text-[#ff1744] text-xs font-bold">
-                            ×{wp.stuckCount}
-                          </span>
-                          <button
-                            onClick={() => handleMarkMastered(wp.questionId)}
-                            className="w-8 h-8 rounded-lg bg-[#00e676]/10 hover:bg-[#00e676]/20 flex items-center justify-center transition-colors"
-                            title="标记已掌握"
-                          >
-                            <CheckCircle2 className="w-4 h-4 text-[#00e676]" />
-                          </button>
-                        </div>
+                        <AnimatePresence>
+                          {isExpanded && (
+                            <motion.div
+                              initial={{ height: 0, opacity: 0 }}
+                              animate={{ height: 'auto', opacity: 1 }}
+                              exit={{ height: 0, opacity: 0 }}
+                              transition={{ duration: 0.2 }}
+                              className="overflow-hidden"
+                            >
+                              <div className="px-4 pb-4 pt-0 border-t border-white/5">
+                                <p className="text-white/50 text-xs font-medium mt-3 mb-2">卡壳时间分布</p>
+                                {hasTimestamps ? (
+                                  <div className="space-y-3">
+                                    <div className="flex flex-wrap gap-2">
+                                      {wp.stuckTimestamps.map((ts, idx) => (
+                                        <span
+                                          key={idx}
+                                          className={`px-2.5 py-1 rounded-full text-[10px] font-medium ${
+                                            ts <= 10
+                                              ? 'bg-[#ff1744]/15 text-[#ff1744]'
+                                              : 'bg-[#ff6b35]/15 text-[#ff6b35]'
+                                          }`}
+                                        >
+                                          {ts}s
+                                        </span>
+                                      ))}
+                                    </div>
+                                    <div className="grid grid-cols-3 gap-2 pt-2 border-t border-white/5">
+                                      <div className="text-center">
+                                        <p className="text-[#ff1744] text-sm font-bold">
+                                          {wp.stuckTimestamps.filter((t) => t <= 10).length}
+                                        </p>
+                                        <p className="text-white/30 text-[10px]">早期 (≤10s)</p>
+                                      </div>
+                                      <div className="text-center">
+                                        <p className="text-[#ff6b35] text-sm font-bold">
+                                          {wp.stuckTimestamps.filter((t) => t > 10).length}
+                                        </p>
+                                        <p className="text-white/30 text-[10px]">中后期 (&gt;10s)</p>
+                                      </div>
+                                      <div className="text-center">
+                                        <p className="text-white/60 text-sm font-bold">
+                                          {wp.stuckCount}
+                                        </p>
+                                        <p className="text-white/30 text-[10px]">总计</p>
+                                      </div>
+                                    </div>
+                                  </div>
+                                ) : (
+                                  <p className="text-white/30 text-xs">暂无细分时间数据（老记录）</p>
+                                )}
+                              </div>
+                            </motion.div>
+                          )}
+                        </AnimatePresence>
                       </motion.div>
                     )
                   })}
@@ -306,38 +417,89 @@ export default function Review() {
                 recentRecords.map((record, i) => {
                   const q = questions.find((q) => q.id === record.questionId)
                   if (!q) return null
+                  const isExpanded = expandedRecordId === record.id
+                  const hasTimestamps = record.stuckTimestamps && record.stuckTimestamps.length > 0
                   return (
                     <motion.div
                       key={record.id}
                       initial={{ opacity: 0, x: 10 }}
                       animate={{ opacity: 1, x: 0 }}
                       transition={{ delay: i * 0.05 }}
-                      className="bg-[#1a1a2e] rounded-xl border border-white/5 p-4 flex items-center gap-4"
+                      className="bg-[#1a1a2e] rounded-xl border border-white/5 overflow-hidden hover:border-white/10 transition-colors"
                     >
-                      <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
-                        style={{ backgroundColor: record.isTimeout ? '#ff174415' : record.stuckCount > 0 ? '#ff6b3515' : '#00e67615' }}
+                      <div
+                        className="p-4 flex items-center gap-4 cursor-pointer"
+                        onClick={() => setExpandedRecordId(isExpanded ? null : record.id)}
                       >
-                        {record.isTimeout ? (
-                          <XCircle className="w-4 h-4 text-[#ff1744]" />
-                        ) : (
-                          <CheckCircle2 className="w-4 h-4 text-[#00e676]" />
-                        )}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-white text-sm font-medium truncate">{q.text}</p>
-                        <div className="flex items-center gap-2 mt-1">
-                          <span className="text-xs" style={{ color: CATEGORY_CONFIG[q.category].color }}>
-                            {CATEGORY_CONFIG[q.category].label}
+                        <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+                          style={{ backgroundColor: record.isTimeout ? '#ff174415' : record.stuckCount > 0 ? '#ff6b3515' : '#00e67615' }}
+                        >
+                          {record.isTimeout ? (
+                            <XCircle className="w-4 h-4 text-[#ff1744]" />
+                          ) : (
+                            <CheckCircle2 className="w-4 h-4 text-[#00e676]" />
+                          )}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-white text-sm font-medium truncate">{q.text}</p>
+                          <div className="flex items-center gap-2 mt-1">
+                            <span className="text-xs" style={{ color: CATEGORY_CONFIG[q.category].color }}>
+                              {CATEGORY_CONFIG[q.category].label}
+                            </span>
+                            <span className="text-white/30 text-xs">{record.actualTime}s / {record.timeLimit}s</span>
+                            {record.stuckCount > 0 && (
+                              <span className="text-[#ff1744] text-xs">卡壳×{record.stuckCount}</span>
+                            )}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-white/20 text-xs shrink-0">
+                            {new Date(record.completedAt).toLocaleDateString()}
                           </span>
-                          <span className="text-white/30 text-xs">{record.actualTime}s / {record.timeLimit}s</span>
                           {record.stuckCount > 0 && (
-                            <span className="text-[#ff1744] text-xs">卡壳×{record.stuckCount}</span>
+                            <motion.div
+                              animate={{ rotate: isExpanded ? 180 : 0 }}
+                              transition={{ duration: 0.2 }}
+                              className="text-white/30"
+                            >
+                              <ChevronDown className="w-4 h-4" />
+                            </motion.div>
                           )}
                         </div>
                       </div>
-                      <span className="text-white/20 text-xs shrink-0">
-                        {new Date(record.completedAt).toLocaleDateString()}
-                      </span>
+                      <AnimatePresence>
+                        {isExpanded && record.stuckCount > 0 && (
+                          <motion.div
+                            initial={{ height: 0, opacity: 0 }}
+                            animate={{ height: 'auto', opacity: 1 }}
+                            exit={{ height: 0, opacity: 0 }}
+                            transition={{ duration: 0.2 }}
+                            className="overflow-hidden"
+                          >
+                            <div className="px-4 pb-4 pt-0 border-t border-white/5">
+                              <p className="text-white/50 text-xs font-medium mt-3 mb-2">卡壳详情</p>
+                              {hasTimestamps ? (
+                                <div className="flex flex-wrap gap-2">
+                                  {record.stuckTimestamps.map((ts, idx) => (
+                                    <span
+                                      key={idx}
+                                      className={`px-2.5 py-1 rounded-full text-[10px] font-medium ${
+                                        ts <= 10
+                                          ? 'bg-[#ff1744]/15 text-[#ff1744]'
+                                          : 'bg-[#ff6b35]/15 text-[#ff6b35]'
+                                      }`}
+                                    >
+                                      第 {idx + 1} 次 · {ts}s
+                                    </span>
+                                  ))}
+                                </div>
+                              ) : (
+                                <p className="text-white/30 text-xs">暂无细分时间数据（老记录）</p>
+                              )}
+                            </div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
                     </motion.div>
                   )
                 })

@@ -21,6 +21,7 @@ export default function TrainingField() {
   const [isTimerRunning, setIsTimerRunning] = useState(false)
   const [answer, setAnswer] = useState('')
   const [stuckCount, setStuckCount] = useState(0)
+  const [stuckTimestamps, setStuckTimestamps] = useState<number[]>([])
   const [elapsedTime, setElapsedTime] = useState(0)
   const [showHint, setShowHint] = useState(false)
   const startTimeRef = useRef<number>(0)
@@ -47,6 +48,7 @@ export default function TrainingField() {
         setCurrentQuestion(q)
         setAnswer('')
         setStuckCount(0)
+        setStuckTimestamps([])
         setElapsedTime(0)
         setShowHint(false)
         setPhase('ready')
@@ -61,6 +63,7 @@ export default function TrainingField() {
     setCurrentQuestion(q)
     setAnswer('')
     setStuckCount(0)
+    setStuckTimestamps([])
     setElapsedTime(0)
     setShowHint(false)
     return q
@@ -94,7 +97,9 @@ export default function TrainingField() {
   }, [])
 
   const handleStuck = useCallback(() => {
+    const currentElapsed = Math.round((Date.now() - startTimeRef.current) / 1000)
     setStuckCount((prev) => prev + 1)
+    setStuckTimestamps((prev) => [...prev, currentElapsed])
   }, [])
 
   const handleTimerTick = useCallback((remaining: number) => {
@@ -104,6 +109,7 @@ export default function TrainingField() {
   const handleRetry = useCallback(() => {
     setAnswer('')
     setStuckCount(0)
+    setStuckTimestamps([])
     setElapsedTime(0)
     setPhase('ready')
   }, [])
@@ -119,6 +125,7 @@ export default function TrainingField() {
         setCurrentQuestion(q)
         setAnswer('')
         setStuckCount(0)
+        setStuckTimestamps([])
         setElapsedTime(0)
         setShowHint(false)
         setPhase('ready')
@@ -138,18 +145,19 @@ export default function TrainingField() {
       answer,
       timeLimit,
       elapsedTime,
-      stuckCount
+      stuckCount,
+      stuckTimestamps
     )
     addPracticeRecord(record)
     if (stuckCount > 0) {
-      addWeakPoint(currentQuestion.id)
+      addWeakPoint(currentQuestion.id, stuckTimestamps)
     }
-  }, [currentQuestion, answer, timeLimit, elapsedTime, stuckCount, addPracticeRecord, addWeakPoint])
+  }, [currentQuestion, answer, timeLimit, elapsedTime, stuckCount, stuckTimestamps, addPracticeRecord, addWeakPoint])
 
   const handleAddWeakPoint = useCallback(() => {
     if (!currentQuestion) return
-    addWeakPoint(currentQuestion.id)
-  }, [currentQuestion, addWeakPoint])
+    addWeakPoint(currentQuestion.id, stuckTimestamps)
+  }, [currentQuestion, stuckTimestamps, addWeakPoint])
 
   const handleResultClose = useCallback(() => {
     handleSaveRecord()
@@ -370,6 +378,7 @@ export default function TrainingField() {
             timeLimit={timeLimit}
             isTimeout={elapsedTime >= timeLimit}
             stuckCount={stuckCount}
+            stuckTimestamps={stuckTimestamps}
             onRetry={handleResultRetry}
             onNext={handleResultNext}
             onAddWeakPoint={handleAddWeakPoint}

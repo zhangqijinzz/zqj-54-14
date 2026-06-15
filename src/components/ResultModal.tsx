@@ -10,6 +10,7 @@ interface ResultModalProps {
   timeLimit: number
   isTimeout: boolean
   stuckCount: number
+  stuckTimestamps: number[]
   onRetry: () => void
   onNext: () => void
   onAddWeakPoint: () => void
@@ -23,6 +24,7 @@ export default function ResultModal({
   timeLimit,
   isTimeout,
   stuckCount,
+  stuckTimestamps,
   onRetry,
   onNext,
   onAddWeakPoint,
@@ -83,7 +85,7 @@ export default function ResultModal({
                   </p>
                 </div>
 
-                <div className="grid grid-cols-3 gap-3 mb-6">
+                <div className="grid grid-cols-3 gap-3 mb-4">
                   <div className="bg-white/5 rounded-xl p-3 text-center">
                     <Clock className="w-4 h-4 text-white/40 mx-auto mb-1" />
                     <p className="text-white font-bold text-lg">{actualTime}s</p>
@@ -100,6 +102,40 @@ export default function ResultModal({
                     <p className="text-white/30 text-[10px]">完整度分</p>
                   </div>
                 </div>
+
+                {stuckCount > 0 && stuckTimestamps.length > 0 && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="bg-white/5 rounded-xl p-4 mb-4"
+                  >
+                    <p className="text-white/60 text-xs font-medium mb-2">卡壳时间点</p>
+                    <div className="flex flex-wrap gap-2">
+                      {stuckTimestamps.map((ts, i) => (
+                        <span
+                          key={i}
+                          className={`px-2.5 py-1 rounded-full text-xs font-medium ${
+                            ts <= 10
+                              ? 'bg-[#ff1744]/15 text-[#ff1744]'
+                              : 'bg-[#ff6b35]/15 text-[#ff6b35]'
+                          }`}
+                        >
+                          第 {i + 1} 次 · {ts}s
+                        </span>
+                      ))}
+                    </div>
+                    <div className="flex gap-4 mt-3 pt-3 border-t border-white/5">
+                      <div className="flex items-center gap-1.5">
+                        <span className="w-2 h-2 rounded-full bg-[#ff1744]" />
+                        <span className="text-white/40 text-[10px]">早期卡壳 (≤10s)</span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <span className="w-2 h-2 rounded-full bg-[#ff6b35]" />
+                        <span className="text-white/40 text-[10px]">中后期卡壳 (&gt;10s)</span>
+                      </div>
+                    </div>
+                  </motion.div>
+                )}
 
                 {stuckCount > 0 && (
                   <motion.button

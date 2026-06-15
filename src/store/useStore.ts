@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { PracticeRecord, WeakPoint, TimeLimit } from '@/data/types'
+import { PracticeRecord, WeakPoint, TimeLimit, CategoryStat } from '@/data/types'
 import { questions } from '@/data/questions'
 
 interface AppState {
@@ -8,13 +8,13 @@ interface AppState {
   weakPoints: WeakPoint[]
 
   addPracticeRecord: (record: PracticeRecord) => void
-  addWeakPoint: (questionId: string) => void
+  addWeakPoint: (questionId: string, stuckTimestamps?: number[]) => void
   markMastered: (questionId: string) => void
   clearRecords: () => void
   getWeakPointsList: () => WeakPoint[]
   getStats: () => {
     totalPractices: number
-    categoryStats: Record<string, { count: number; stuckRate: number }>
+    categoryStats: Record<string, CategoryStat>
     streakDays: number
   }
   getTodayPracticeCount: () => number
@@ -33,21 +33,33 @@ export const useStore = create<AppState>()(
           practiceRecords: [record, ...state.practiceRecords],
         })),
 
-      addWeakPoint: (questionId) =>
+      addWeakPoint: (questionId, stuckTimestamps = []) =>
         set((state) => {
           const existing = state.weakPoints.find((wp) => wp.questionId === questionId)
           if (existing) {
             return {
               weakPoints: state.weakPoints.map((wp) =>
                 wp.questionId === questionId
-                  ? { ...wp, stuckCount: wp.stuckCount + 1, lastPracticeAt: new Date().toISOString(), isMastered: false }
+                  ? {
+                      ...wp,
+                      stuckCount: wp.stuckCount + stuckTimestamps.length,
+                      stuckTimestamps: [...(wp.stuckTimestamps || []), ...stuckTimestamps],
+                      lastPracticeAt: new Date().toISOString(),
+                      isMastered: false,
+                    }
                   : wp
               ),
             }
           }
           return {
             weakPoints: [
-              { questionId, stuckCount: 1, lastPracticeAt: new Date().toISOString(), isMastered: false },
+              {
+                questionId,
+                stuckCount: stuckTimestamps.length,
+                stuckTimestamps,
+                lastPracticeAt: new Date().toISOString(),
+                isMastered: false,
+              },
               ...state.weakPoints,
             ],
           }
@@ -74,25 +86,58 @@ export const useStore = create<AppState>()(
         const records = state.practiceRecords
         const totalPractices = records.length
 
-        const categoryStats: Record<string, { count: number; stuckCount: number }> = {}
+        const categoryStats: Record<string, {
+          count: number
+          stuckCount: number
+          earlyStuckCount: number
+          lateStuckCount: number
+          uncategorizedStuckCount: number
+        }> = {}
+
         records.forEach((r) => {
           const q = questions.find((q) => q.id === r.questionId)
           if (q) {
             if (!categoryStats[q.category]) {
-              categoryStats[q.category] = { count: 0, stuckCount: 0 }
+              categoryStats[q.category] = {
+                count: 0,
+                stuckCount: 0,
+                earlyStuckCount: 0,
+                lateStuckCount: 0,
+                uncategorizedStuckCount: 0,
+              }
             }
             categoryStats[q.category].count++
             if (r.stuckCount > 0) {
               categoryStats[q.category].stuckCount++
+
+              const hasTimestamps = r.stuckTimestamps && r.stuckTimestamps.length > 0
+              if (hasTimestamps) {
+                const hasEarly = r.stuckTimestamps.some((t) => t <= 10)
+                const hasLate = r.stuckTimestamps.some((t) => t > 10)
+                if (hasEarly) {
+                  categoryStats[q.category].earlyStuckCount++
+                }
+                if (hasLate) {
+                  categoryStats[q.category].lateStuckCount++
+                }
+                if (!hasEarly && !hasLate) {
+                  categoryStats[q.category].uncategorizedStuckCount++
+                }
+              } else {
+                categoryStats[q.category].uncategorizedStuckCount++
+              }
             }
           }
         })
 
-        const formattedCategoryStats: Record<string, { count: number; stuckRate: number }> = {}
+        const formattedCategoryStats: Record<string, CategoryStat> = {}
         Object.entries(categoryStats).forEach(([cat, data]) => {
           formattedCategoryStats[cat] = {
             count: data.count,
             stuckRate: data.count > 0 ? Math.round((data.stuckCount / data.count) * 100) : 0,
+            earlyStuckRate: data.stuckCount > 0 ? Math.round((data.earlyStuckCount / data.stuckCount) * 100) : 0,
+            lateStuckRate: data.stuckCount > 0 ? Math.round((data.lateStuckCount / data.stuckCount) * 100) : 0,
+            uncategorizedStuckRate: data.stuckCount > 0 ? Math.round((data.uncategorizedStuckCount / data.stuckCount) * 100) : 0,
           }
         })
 
@@ -144,7 +189,8 @@ export function createPracticeRecord(
   answer: string,
   timeLimit: TimeLimit,
   actualTime: number,
-  stuckCount: number
+  stuckCount: number,
+  stuckTimestamps: number[] = []
 ): PracticeRecord {
   return {
     id: generateId(),
@@ -154,6 +200,7 @@ export function createPracticeRecord(
     actualTime,
     isTimeout: actualTime >= timeLimit,
     stuckCount,
+    stuckTimestamps,
     completedAt: new Date().toISOString(),
   }
 }
